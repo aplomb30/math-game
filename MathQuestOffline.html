@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Math Adventure Quest - Offline Edition</title>
+    <style>
+        /* --- 1. RESET & FONTS --- */
+        * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Comic Sans MS', 'Chalkboard SE', 'Segoe UI', sans-serif; /* Kid-friendly system fonts */
+            background-color: #f0f9ff;
+            color: #333;
+            overflow-x: hidden;
+            touch-action: manipulation; /* Improves touch response */
+        }
+
+        /* --- 2. UTILITIES --- */
+        .hidden { display: none !important; }
+        .flex { display: flex; }
+        .flex-col { flex-direction: column; }
+        .items-center { align-items: center; }
+        .justify-center { justify-content: center; }
+        .justify-between { justify-content: space-between; }
+        .w-full { width: 100%; }
+        .text-center { text-align: center; }
+        .relative { position: relative; }
+        
+        /* --- 3. ANIMATIONS --- */
+        @keyframes bounce { 0%, 100% { transform: translateY(-5%); } 50% { transform: translateY(5%); } }
+        .animate-bounce { animation: bounce 2s infinite; }
+        
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        .animate-spin-slow { animation: spin 4s linear infinite; }
+        
+        @keyframes shake { 
+            0%, 100% { transform: translateX(0); } 
+            25% { transform: translateX(-10px); } 
+            75% { transform: translateX(10px); } 
+        }
+        .animate-shake { animation: shake 0.3s ease-in-out; }
+
+        @keyframes popIn {
+            0% { transform: scale(0.5); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .pop-in { animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+
+        /* --- 4. COMPONENTS --- */
+        /* Buttons */
+        .btn {
+            border: none;
+            cursor: pointer;
+            font-family: inherit;
+            font-weight: bold;
+            border-radius: 16px;
+            transition: transform 0.1s, filter 0.1s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .btn:active { transform: scale(0.95); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; filter: grayscale(1); }
+
+        .btn-primary { background: #facc15; color: #713f12; border-bottom: 4px solid #ca8a04; } /* Yellow */
+        .btn-success { background: #4ade80; color: #fff; border-bottom: 4px solid #15803d; } /* Green */
+        .btn-white { background: #fff; color: #4b5563; border: 2px solid #e5e7eb; border-bottom: 4px solid #d1d5db; }
+        .btn-option { 
+            background: white; 
+            color: #374151; 
+            border: 2px solid #e5e7eb; 
+            border-bottom: 4px solid #d1d5db; 
+            font-size: 1.5rem; 
+            padding: 20px;
+        }
+
+        /* Button States */
+        .btn-correct { background: #4ade80 !important; border-color: #16a34a !important; color: white !important; transform: scale(1.1); z-index: 10; }
+        .btn-wrong { opacity: 0.5; }
+
+        /* Cards */
+        .card {
+            background: white;
+            border-radius: 24px;
+            padding: 2rem;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            border: 4px solid rgba(255,255,255,0.5);
+            margin-bottom: 2rem;
+        }
+
+        /* --- 5. SCREEN SPECIFIC --- */
+        /* Home */
+        #screen-home {
+            min-height: 100vh;
+            background: linear-gradient(to bottom, #60a5fa, #6366f1);
+            color: white;
+        }
+        
+        /* Map */
+        #screen-map {
+            min-height: 100vh;
+            background-color: #8bc34a;
+            padding: 20px;
+            padding-bottom: 80px;
+        }
+        .map-path {
+            position: absolute;
+            left: 50%;
+            top: 20px;
+            bottom: 20px;
+            width: 4px;
+            background: rgba(255,255,255,0.4);
+            transform: translateX(-50%);
+            border-radius: 2px;
+            z-index: 0;
+        }
+        .level-node {
+            position: relative;
+            z-index: 10;
+            margin-bottom: 24px;
+            width: 85%;
+            background: white;
+            border-radius: 20px;
+            padding: 12px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            border-bottom: 4px solid rgba(0,0,0,0.05);
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .level-node:active { transform: scale(0.98); }
+        .level-node.locked { filter: grayscale(1); opacity: 0.7; cursor: default; background: #e5e7eb; }
+        .level-icon {
+            width: 60px;
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 30px;
+            border-radius: 16px;
+            background: #f3f4f6;
+        }
+        .level-info h3 { margin: 0; font-size: 1.1rem; color: #1f2937; }
+        .level-info p { margin: 0; font-size: 0.8rem; color: #6b7280; }
+
+        /* Game */
+        #screen-game { min-height: 100vh; transition: background 0.5s; display: flex; flex-direction: column; }
+        .progress-bar { display: flex; gap: 4px; }
+        .dot { width: 12px; height: 12px; border-radius: 50%; background: rgba(0,0,0,0.1); transition: all 0.3s; }
+        .dot.active { background: #22c55e; transform: scale(1.2); }
+        .equation { font-size: 3.5rem; font-weight: 900; font-family: monospace; letter-spacing: 2px; color: #1f2937; }
+        .options-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; width: 100%; }
+
+        /* Victory */
+        #screen-victory {
+            min-height: 100vh;
+            background: #fde047;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 20px;
+        }
+
+        /* --- 6. THEMES --- */
+        .theme-green { background-color: #dcfce7; } .theme-green .level-icon { background: #bbf7d0; } .theme-green .op { color: #ef4444; }
+        .theme-blue { background-color: #dbeafe; } .theme-blue .level-icon { background: #bfdbfe; } .theme-blue .op { color: #6b7280; }
+        .theme-pink { background-color: #fce7f3; } .theme-pink .level-icon { background: #fbcfe8; } .theme-pink .op { color: #ca8a04; }
+        .theme-indigo { background-color: #e0e7ff; } .theme-indigo .level-icon { background: #c7d2fe; } .theme-indigo .op { color: #4f46e5; }
+        .theme-emerald { background-color: #d1fae5; } .theme-emerald .level-icon { background: #a7f3d0; } .theme-emerald .op { color: #047857; }
+        .theme-sky { background-color: #e0f2fe; } .theme-sky .level-icon { background: #bae6fd; } .theme-sky .op { color: #0369a1; }
+        .theme-slate { background-color: #f1f5f9; } .theme-slate .level-icon { background: #e2e8f0; } .theme-slate .op { color: #475569; }
+        .theme-purple { background-color: #f3e8ff; } .theme-purple .level-icon { background: #e9d5ff; } .theme-purple .op { color: #9333ea; }
+
+    </style>
+</head>
+<body>
+
+    <div id="app">
+        <!-- Content injects here via JS -->
+    </div>
+
+    <script>
+        // --- 1. CONFIGURATION ---
+        const LEVELS = [
+            { id: 1, title: "Apple Orchard", desc: "Addition up to 10", type: 'add', max: 10, theme: 'theme-green', icon: '🍎' },
+            { id: 2, title: "Pebble Stream", desc: "Subtraction within 10", type: 'sub', max: 10, theme: 'theme-blue', icon: '🪨' },
+            { id: 3, title: "Flower Garden", desc: "Addition up to 20", type: 'add', max: 20, theme: 'theme-pink', icon: '🌻' },
+            { id: 4, title: "Dark Cave", desc: "Subtraction within 20", type: 'sub', max: 20, theme: 'theme-indigo', icon: '🦇' },
+            { id: 5, title: "Mixed Forest", desc: "Add & Sub within 20", type: 'mixed', max: 20, theme: 'theme-emerald', icon: '🌲' },
+            { id: 6, title: "High Mountain", desc: "Addition to 100", type: 'add', max: 100, theme: 'theme-sky', icon: '🏔️' },
+            { id: 7, title: "Windy Clouds", desc: "Subtraction within 100", type: 'sub', max: 100, theme: 'theme-slate', icon: '🌪️' },
+            { id: 8, title: "Star Castle", desc: "Simple Multiplication", type: 'mult', max: 10, theme: 'theme-purple', icon: '🏰' },
+        ];
+        
+        const QUESTIONS_TO_WIN = 10;
+
+        // --- 2. STATE MANAGEMENT ---
+        // Try to load progress from localStorage so it saves even if closed!
+        let savedLevel = localStorage.getItem('mathQuestLevel');
+        let unlockedLevels = savedLevel ? parseInt(savedLevel) : 1;
+
+        let state = {
+            screen: 'home', // home, map, game, victory
+            currentLevelId: 1,
+            score: 0,
+            problem: null,
+            feedback: null // null, 'correct', 'incorrect'
+        };
+
+        const app = document.getElementById('app');
+
+        // --- 3. ICONS (SVG Strings) ---
+        const ICONS = {
+            play: `<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>`,
+            home: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>`,
+            lock: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>`,
+            check: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`,
+            arrow: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>`,
+            refresh: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"></path><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>`
+        };
+
+        // --- 4. LOGIC ENGINE ---
+        function generateProblem(levelId) {
+            const level = LEVELS.find(l => l.id === levelId);
+            let num1, num2, operator, answer;
+            const getRandomInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+
+            switch (level.type) {
+                case 'add':
+                    operator = '+';
+                    num1 = getRandomInt(0, level.max);
+                    num2 = getRandomInt(0, level.max - num1);
+                    answer = num1 + num2;
+                    break;
+                case 'sub':
+                    operator = '-';
+                    num1 = getRandomInt(0, level.max);
+                    num2 = getRandomInt(0, num1);
+                    answer = num1 - num2;
+                    break;
+                case 'mixed':
+                    const isAdd = Math.random() > 0.5;
+                    operator = isAdd ? '+' : '-';
+                    if (isAdd) {
+                        num1 = getRandomInt(0, level.max);
+                        num2 = getRandomInt(0, level.max - num1);
+                        answer = num1 + num2;
+                    } else {
+                        num1 = getRandomInt(0, level.max);
+                        num2 = getRandomInt(0, num1);
+                        answer = num1 - num2;
+                    }
+                    break;
+                case 'mult':
+                    operator = '×';
+                    num1 = getRandomInt(1, 10);
+                    num2 = getRandomInt(1, 5);
+                    answer = num1 * num2;
+                    break;
+                default:
+                    num1 = 1; num2 = 1; operator = '+'; answer = 2;
+            }
+
+            // Generate options
+            const options = new Set([answer]);
+            while (options.size < 3) {
+                let offset = getRandomInt(-5, 5);
+                let wrong = answer + offset;
+                if (wrong >= 0 && wrong !== answer) {
+                    options.add(wrong);
+                }
+            }
+
+            return {
+                num1, num2, operator, answer,
+                options: Array.from(options).sort(() => Math.random() - 0.5)
+            };
+        }
+
+        // --- 5. RENDER FUNCTIONS ---
+        
+        function render() {
+            app.innerHTML = '';
+            
+            if (state.screen === 'home') renderHome();
+            else if (state.screen === 'map') renderMap();
+            else if (state.screen === 'game') renderGame();
+            else if (state.screen === 'victory') renderVictory();
+        }
+
+        function renderHome() {
+            const container = document.createElement('div');
+            container.id = 'screen-home';
+            container.className = 'flex flex-col items-center justify-center text-center';
+            container.innerHTML = `
+                <div class="animate-bounce" style="font-size: 5rem; margin-bottom: 20px;">🦁</div>
+                <h1 style="font-size: 3.5rem; line-height: 1.1; margin-bottom: 10px; text-shadow: 2px 2px 0 rgba(0,0,0,0.2);">
+                    MATH<br>QUEST
+                </h1>
+                <p style="font-size: 1.2rem; opacity: 0.9; margin-bottom: 40px;">An adventure for little heroes!</p>
+                <button class="btn btn-primary" style="font-size: 1.5rem; padding: 16px 40px;" onclick="goToMap()">
+                    ${ICONS.play} Play Now
+                </button>
+            `;
+            app.appendChild(container);
+        }
+
+        function renderMap() {
+            const container = document.createElement('div');
+            container.id = 'screen-map';
+            
+            // Header
+            const header = document.createElement('div');
+            header.className = 'flex justify-between items-center';
+            header.style.marginBottom = '20px';
+            header.innerHTML = `
+                <button class="btn btn-white" onclick="goToHome()">${ICONS.home}</button>
+                <div style="background:white; padding: 8px 16px; border-radius: 20px; font-weight:bold; color: #166534;">
+                    World Map
+                </div>
+                <div style="width: 40px;"></div>
+            `;
+            container.appendChild(header);
+
+            // Path Container
+            const pathContainer = document.createElement('div');
+            pathContainer.className = 'relative';
+            pathContainer.style.maxWidth = '500px';
+            pathContainer.style.margin = '0 auto';
+            
+            // Dotted Line
+            const line = document.createElement('div');
+            line.className = 'map-path';
+            pathContainer.appendChild(line);
+
+            // Levels
+            LEVELS.forEach((level, index) => {
+                const isUnlocked = level.id <= unlockedLevels;
+                const isCompleted = level.id < unlockedLevels;
+                const align = index % 2 === 0 ? 'flex-start' : 'flex-end'; // Zig zag
+
+                const nodeWrapper = document.createElement('div');
+                nodeWrapper.style.display = 'flex';
+                nodeWrapper.style.justifyContent = align;
+
+                const node = document.createElement('div');
+                node.className = `level-node ${isUnlocked ? level.theme : 'locked'}`;
+                node.onclick = () => { if(isUnlocked) startGame(level.id); };
+                
+                node.innerHTML = `
+                    <div class="level-icon">
+                        ${isCompleted ? ICONS.check : (isUnlocked ? level.icon : ICONS.lock)}
+                    </div>
+                    <div class="level-info">
+                        <h3>${level.title}</h3>
+                        <p>${level.desc}</p>
+                    </div>
+                    ${isUnlocked ? '<div style="margin-left:auto; opacity:0.3;">' + ICONS.play + '</div>' : ''}
+                `;
+
+                nodeWrapper.appendChild(node);
+                pathContainer.appendChild(nodeWrapper);
+            });
+
+            container.appendChild(pathContainer);
+            app.appendChild(container);
+            
+            // Auto scroll to latest unlocked
+            setTimeout(() => window.scrollTo(0, document.body.scrollHeight), 100);
+        }
+
+        function renderGame() {
+            const level = LEVELS.find(l => l.id === state.currentLevelId);
+            const container = document.createElement('div');
+            container.id = 'screen-game';
+            container.className = level.theme;
+            container.style.padding = '20px';
+
+            // Nav & Score
+            const nav = document.createElement('div');
+            nav.className = 'flex justify-between items-center';
+            nav.innerHTML = `
+                <button class="btn btn-white" onclick="goToMap()" style="padding: 10px;">
+                    <div style="transform: rotate(180deg);">${ICONS.arrow}</div>
+                </button>
+                <div class="progress-bar">
+                    ${Array(QUESTIONS_TO_WIN).fill(0).map((_, i) => 
+                        `<div class="dot ${i < state.score ? 'active' : ''}"></div>`
+                    ).join('')}
+                </div>
+                <div style="width: 40px;"></div>
+            `;
+            container.appendChild(nav);
+
+            // Main Content
+            const content = document.createElement('div');
+            content.className = 'flex-col items-center justify-center';
+            content.style.flex = '1';
+            content.style.maxWidth = '500px';
+            content.style.margin = '0 auto';
+            content.style.width = '100%';
+
+            // Icon
+            const iconDiv = document.createElement('div');
+            iconDiv.className = 'animate-bounce';
+            iconDiv.style.fontSize = '4rem';
+            iconDiv.style.marginBottom = '20px';
+            iconDiv.textContent = level.icon;
+            content.appendChild(iconDiv);
+
+            // Question Card
+            const card = document.createElement('div');
+            card.className = 'card text-center';
+            
+            if (state.problem) {
+                card.innerHTML = `
+                    <div class="equation">
+                        ${state.problem.num1} <span class="op">${state.problem.operator}</span> ${state.problem.num2} <span style="color:#9ca3af">=</span> ?
+                    </div>
+                `;
+            }
+            content.appendChild(card);
+
+            // Options
+            const optionsDiv = document.createElement('div');
+            optionsDiv.className = 'options-grid';
+            
+            if (state.problem) {
+                state.problem.options.forEach(opt => {
+                    const btn = document.createElement('button');
+                    btn.className = 'btn btn-option';
+                    btn.textContent = opt;
+                    
+                    if (state.feedback) {
+                        if (opt === state.problem.answer) {
+                            btn.classList.add('btn-correct');
+                        } else {
+                            btn.classList.add('btn-wrong');
+                        }
+                    } else {
+                        btn.onclick = () => handleAnswer(opt, card);
+                    }
+                    
+                    optionsDiv.appendChild(btn);
+                });
+            }
+            content.appendChild(optionsDiv);
+
+            // Feedback Text
+            if (state.feedback) {
+                const fbText = document.createElement('div');
+                fbText.className = 'pop-in';
+                fbText.style.marginTop = '30px';
+                fbText.style.textAlign = 'center';
+                fbText.style.fontSize = '1.8rem';
+                fbText.style.fontWeight = 'bold';
+                
+                if (state.feedback === 'correct') {
+                    fbText.textContent = 'Great Job! 🎉';
+                    fbText.style.color = '#15803d';
+                } else {
+                    fbText.textContent = 'Try Again!';
+                    fbText.style.color = '#ef4444';
+                }
+                content.appendChild(fbText);
+            }
+
+            container.appendChild(content);
+            app.appendChild(container);
+        }
+
+        function renderVictory() {
+            const level = LEVELS.find(l => l.id === state.currentLevelId);
+            const container = document.createElement('div');
+            container.id = 'screen-victory';
+            
+            container.innerHTML = `
+                <div class="animate-spin-slow" style="font-size: 6rem; margin-bottom: 20px;">🌟</div>
+                <h2 style="font-size: 3rem; color: #854d0e; margin: 0; text-shadow: 1px 1px 0 rgba(255,255,255,0.5);">LEVEL COMPLETE!</h2>
+                <p style="font-size: 1.2rem; color: #a16207; margin-bottom: 40px; font-weight: bold;">You mastered the ${level.title}!</p>
+                
+                <div class="card" style="background: rgba(255,255,255,0.9); margin-bottom: 30px; display: flex; align-items: center; gap: 20px;">
+                    <div style="font-size: 3rem;">${level.icon}</div>
+                    <div style="text-align: left;">
+                        <div style="text-transform: uppercase; font-size: 0.8rem; font-weight: bold; color: #6b7280;">Reward Unlocked</div>
+                        <div style="font-size: 1.5rem; font-weight: bold; color: #1f2937;">Gold Star</div>
+                    </div>
+                </div>
+
+                <div class="flex" style="gap: 16px;">
+                    <button class="btn btn-white" style="padding: 16px;" onclick="startGame(${level.id})">
+                        ${ICONS.refresh}
+                    </button>
+                    <button class="btn btn-success" style="padding: 16px 32px; font-size: 1.2rem;" onclick="goToMap()">
+                        Continue ${ICONS.arrow}
+                    </button>
+                </div>
+            `;
+            app.appendChild(container);
+        }
+
+        // --- 6. ACTIONS ---
+
+        function goToHome() {
+            state.screen = 'home';
+            render();
+        }
+
+        function goToMap() {
+            state.screen = 'map';
+            render();
+        }
+
+        function startGame(levelId) {
+            state.currentLevelId = levelId;
+            state.score = 0;
+            state.feedback = null;
+            state.problem = generateProblem(levelId);
+            state.screen = 'game';
+            render();
+        }
+
+        function handleAnswer(answer, cardElement) {
+            if (state.feedback) return; // Prevent double clicks
+
+            if (answer === state.problem.answer) {
+                // Correct
+                state.feedback = 'correct';
+                render(); // Update UI to show correct state
+
+                setTimeout(() => {
+                    if (state.score + 1 >= QUESTIONS_TO_WIN) {
+                        // Win Level
+                        if (state.currentLevelId === unlockedLevels && unlockedLevels < LEVELS.length) {
+                            unlockedLevels++;
+                            // Save progress
+                            localStorage.setItem('mathQuestLevel', unlockedLevels);
+                        }
+                        state.screen = 'victory';
+                        render();
+                    } else {
+                        // Next Question
+                        state.score++;
+                        state.feedback = null;
+                        state.problem = generateProblem(state.currentLevelId);
+                        render();
+                    }
+                }, 1000);
+            } else {
+                // Incorrect
+                state.feedback = 'incorrect';
+                cardElement.classList.add('animate-shake');
+                render();
+
+                setTimeout(() => {
+                    state.feedback = null;
+                    render();
+                }, 1000);
+            }
+        }
+
+        // --- 7. START ---
+        render();
+
+    </script>
+</body>
+</html>
